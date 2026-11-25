@@ -1,0 +1,108 @@
+name: Reusable Julia CI
+
+on:
+  workflow_call:
+    inputs:
+      julia-versions:
+        description: JSON array of Julia versions
+        required: false
+        type: string
+        default: '["1.11", "1"]'
+      os-list:
+        description: JSON array of runner OSes
+        required: false
+        type: string
+        default: '["ubuntu-latest"]'
+      run-runic:
+        description: Run Runic.jl formatting check
+        required: false
+        type: boolean
+        default: true
+      run-jet:
+        description: Run advisory JET check script if present
+        required: false
+        type: boolean
+        default: false
+      jet-script:
+        description: Path to JET script
+        required: false
+        type: string
+        default: 'test/jet_check.jl'
+      registry-url:
+        description: Optional local/org registry URL to add before Pkg.test
+        required: false
+        type: string
+        default: ''
+      codecov:
+        description: Upload coverage to Codecov
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  format:
+    if: ${{ inputs.run-runic }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - name: Check Runic formatting
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp = true)
+            Pkg.add("Runic")
+            using Runic
+            files = String[]
+            for dir in ("src", "test", "ext", "benchmark", "docs", "examples")
+                isdir(dir) || continue
+                for (root, _, fs) in walkdir(dir)
+                    for f in fs
+                        endswith(f, ".jl") && push!(files, joinpath(root, f))
+                    end
+                end
+            end
+            ok = true
+            for f in files
+                src = read(f, String)
+                fmt = Runic.format_string(src)
+                if src != fmt
+                    println(stderr, "Runic formatting mismatch: ", f)
+                    ok = false
+                end
+            end
+            ok || exit(1)
+          '
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        julia: ${{ fromJSON(inputs.julia-versions) }}
+        os: ${{ fromJSON(inputs.os-list) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia }}
+      - uses: julia-actions/cache@v2
+      - name: Add LingXiaoRegistry (if configured)
+        if: ${{ inputs.registry-url != '' }}
+        run: |
+          julia -e 'using Pkg; Pkg.Registry.add(RegistrySpec(url = ENV["REGISTRY_URL"]))'
+        env:
+          REGISTRY_URL: ${{ inputs.registry-url }}
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: ${{ inputs.codecov }}
+      - name: Advisory JET check
+        if: ${{ inputs.run-jet }}
+        continue-on-error: true
+        run: julia --project=. "${{ inputs.jet-script }}"
+      - name: Upload coverage to Codecov
+        if: ${{ inputs.codecov && matrix.os == 'ubuntu-latest' && matrix.julia == '1' }}
+        uses: codecov/codecov-action@v4

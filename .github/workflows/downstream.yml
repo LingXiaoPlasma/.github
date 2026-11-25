@@ -1,0 +1,47 @@
+name: Reusable Downstream Integration Tests
+
+on:
+  workflow_call:
+    inputs:
+      downstream-repos:
+        description: JSON array of GitHub owner/repo strings to test against this PR
+        required: true
+        type: string
+      registry-url:
+        description: Optional local/org registry URL
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  downstream:
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(inputs.downstream-repos) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout upstream PR
+        uses: actions/checkout@v4
+        with:
+          path: upstream
+      - name: Checkout downstream repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          path: downstream
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Test downstream against upstream PR
+        run: |
+          julia --project=downstream -e '
+            using Pkg
+            isempty(ENV["REGISTRY_URL"]) || Pkg.Registry.add(RegistrySpec(url = ENV["REGISTRY_URL"]))
+            Pkg.develop(PackageSpec(path = abspath("upstream")))
+            Pkg.instantiate()
+            Pkg.test()
+          '
+        env:
+          REGISTRY_URL: ${{ inputs.registry-url }}
