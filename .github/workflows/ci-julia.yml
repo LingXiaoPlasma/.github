@@ -38,6 +38,11 @@ on:
         required: false
         type: boolean
         default: false
+      julia-num-threads:
+        description: JULIA_NUM_THREADS for Pkg.test()
+        required: false
+        type: string
+        default: 'auto'
 
 jobs:
   format:
@@ -97,6 +102,8 @@ jobs:
           REGISTRY_URL: ${{ inputs.registry-url }}
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+        env:
+          JULIA_NUM_THREADS: ${{ inputs.julia-num-threads }}
         with:
           coverage: ${{ inputs.codecov }}
       - name: Advisory JET check
