@@ -1,6 +1,6 @@
 # LingXiaoDotGithub
 
-Centralized reusable GitHub Actions workflows and templates for the `henry2004y` **LingXiaoPlasma** suite (`AMReX.jl`, `LingXiaoBase.jl`, `IonosphereElectrodynamics.jl`, `Exosphere.jl`, `LingXiaoBasis.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, and the 6 plasma solver packages).
+Centralized reusable GitHub Actions workflows and templates for the `henry2004y` **LingXiaoPlasma** suite (`AMReX.jl`, `LingXiaoBase.jl`, `IonosphereElectrodynamics.jl`, `Exosphere.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, and the 6 plasma solver packages).
 
 ## Reusable Workflows
 
