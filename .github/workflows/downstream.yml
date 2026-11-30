@@ -35,13 +35,16 @@ jobs:
           version: '1'
       - uses: julia-actions/cache@v2
       - name: Test downstream against upstream PR
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+          REGISTRY_URL: ${{ inputs.registry-url }}
         run: |
           julia --project=downstream -e '
             using Pkg
+            isempty(Pkg.Registry.reachable_registries()) && Pkg.Registry.add("General")
             isempty(ENV["REGISTRY_URL"]) || Pkg.Registry.add(RegistrySpec(url = ENV["REGISTRY_URL"]))
             Pkg.develop(PackageSpec(path = abspath("upstream")))
             Pkg.instantiate()
             Pkg.test()
           '
-        env:
-          REGISTRY_URL: ${{ inputs.registry-url }}
