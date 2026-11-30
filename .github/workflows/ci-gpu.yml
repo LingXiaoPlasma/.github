@@ -1,0 +1,78 @@
+name: Reusable NVIDIA CUDA GPU CI
+
+on:
+  workflow_call:
+    inputs:
+      runner-label:
+        description: Self-hosted CUDA runner label
+        required: false
+        type: string
+        default: 'self-hosted-cuda'
+      script:
+        description: GPU test script path relative to repository root
+        required: true
+        type: string
+      mpi-ranks:
+        description: Optional space-separated or single MPI rank count (empty disables mpiexec)
+        required: false
+        type: string
+        default: ''
+      registry-url:
+        description: Optional local/org registry URL to add before running
+        required: false
+        type: string
+        default: ''
+      amrex-prefix:
+        description: Optional custom CUDA-enabled AMReX install prefix
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  cuda-gpu:
+    runs-on: ${{ inputs.runner-label }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify NVIDIA GPU availability
+        run: nvidia-smi
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Add LingXiaoRegistry (if configured)
+        if: ${{ inputs.registry-url != '' }}
+        run: |
+          julia -e '
+            using Pkg
+            isempty(Pkg.Registry.reachable_registries()) && Pkg.Registry.add("General")
+            Pkg.Registry.add(RegistrySpec(url = ENV["REGISTRY_URL"]))
+          '
+        env:
+          REGISTRY_URL: ${{ inputs.registry-url }}
+      - name: Instantiate & Configure Optional AMReX CUDA Prefix
+        env:
+          AMREX_PREFIX: ${{ inputs.amrex-prefix }}
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.instantiate()
+            pfx = get(ENV, "AMREX_PREFIX", "")
+            if !isempty(pfx)
+                @eval using AMReX
+                AMReX.set_amrex_prefix!(pfx)
+            end
+          '
+      - name: Run GPU test script
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          GPU_SCRIPT: ${{ inputs.script }}
+          MPI_RANKS: ${{ inputs.mpi-ranks }}
+        run: |
+          if [ -z "$MPI_RANKS" ]; then
+            julia --project=. "$GPU_SCRIPT"
+          else
+            for np in $MPI_RANKS; do
+              mpiexec -n "$np" julia --project=. "$GPU_SCRIPT"
+            done
+          fi
