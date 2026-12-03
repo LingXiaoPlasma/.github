@@ -6,6 +6,12 @@ Centralized reusable GitHub Actions workflows and templates for the `henry2004y`
 
 - `ci-julia.yml` — Parameterized Julia unit test, `Runic.jl` format check, advisory `JET.jl`, optional `JLArrays` GPU-emulation check (`run-gpu-emulation`), and `LingXiaoRegistry` resolution workflow.
 - `ci-mpi.yml` — Multi-rank MPI test runner supporting both `OpenMPI` (`MPIPreferences.use_system_binary()`) and `MPICH_jll` (`AMReX_jll.MPICH_jll`) at 1, 2, and 4 ranks.
-- `ci-gpu.yml` — Self-hosted NVIDIA CUDA GPU test runner (single-GPU and multi-GPU MPI, with optional `amrex-prefix` for CUDA-enabled `AMReX`).
+- `ci-gpu.yml` — Self-hosted NVIDIA CUDA GPU test runner using throwaway overlay environments (keeping repository `Project.toml` CUDA-free), supporting single-GPU and multi-GPU MPI, `AMReX.set_amrex_prefix!`, `Float32`/`Float64` AMReX precision, and `--oversubscribe`.
+- `gpu-roofline.yml` — Nightly & on-demand NVIDIA CUDA GPU roofline tracker across all 7 solver/coupling packages (`MLUPS`, `Mcells/s`, `MDOF/s`, `Mparticles/s`, `% peak DRAM BW`, `DP/SP` speedup), comparing against [`benchmarks/baselines/rtx5070_baseline.toml`](benchmarks/baselines/rtx5070_baseline.toml) and archiving `.toml`/`.json`/`.md` artifacts.
 - `ci-docs.yml` — Documentation build and consistency gate runner (`docs/check_*.jl` and `docs/make.jl`).
 - `downstream.yml` — Cross-repository downstream integration test runner (SciML pattern) for upstream PRs to `AMReX.jl` and shared LingXiao utility packages.
+
+## GPU Support Matrix & Roofline Baselines
+
+- [`GPU_SUPPORT_MATRIX.md`](GPU_SUPPORT_MATRIX.md) — Cross-solver GPU capability matrix, precision & multi-GPU MPI summary, and RTX 5070 roofline baseline table.
+- [`benchmarks/gpu_roofline.jl`](benchmarks/gpu_roofline.jl) — Dependency-free unified roofline benchmark runner (`--mode=julia`, `--mode=amrex`, `--mode=merge`).

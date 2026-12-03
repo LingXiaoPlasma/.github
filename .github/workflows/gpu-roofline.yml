@@ -1,0 +1,179 @@
+name: Nightly GPU Roofline Tracking
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: Run quick benchmark subset
+        required: false
+        type: boolean
+        default: false
+      amrex-dp-prefix:
+        description: Optional Float64 CUDA-enabled AMReX install prefix
+        required: false
+        type: string
+        default: ''
+      amrex-sp-prefix:
+        description: Optional Float32 CUDA-enabled AMReX install prefix
+        required: false
+        type: string
+        default: ''
+      runner-label:
+        description: Self-hosted CUDA runner label
+        required: false
+        type: string
+        default: 'self-hosted-cuda'
+  workflow_call:
+    inputs:
+      quick:
+        description: Run quick benchmark subset
+        required: false
+        type: boolean
+        default: false
+      amrex-dp-prefix:
+        description: Optional Float64 CUDA-enabled AMReX install prefix
+        required: false
+        type: string
+        default: ''
+      amrex-sp-prefix:
+        description: Optional Float32 CUDA-enabled AMReX install prefix
+        required: false
+        type: string
+        default: ''
+      runner-label:
+        description: Self-hosted CUDA runner label
+        required: false
+        type: string
+        default: 'self-hosted-cuda'
+
+jobs:
+  roofline:
+    runs-on: ${{ inputs.runner-label || 'self-hosted-cuda' }}
+    steps:
+      - name: Checkout LingXiaoDotGithub
+        uses: actions/checkout@v4
+        with:
+          path: LingXiaoDotGithub
+      - name: Verify NVIDIA GPU availability
+        run: nvidia-smi
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Checkout LingXiaoPlasma Suite Repositories
+        env:
+          GITHUB_OWNER: ${{ github.repository_owner }}
+        run: |
+          mkdir -p suite
+          REPOS=(
+            AMReX.jl
+            Exosphere.jl
+            IonosphereElectrodynamics.jl
+            LingXiaoBase.jl
+            LingXiaoIO.jl
+            LingXiaoTest.jl
+            LingXiaoLBM.jl
+            LingXiaoBoltz.jl
+            LingXiaoFluid.jl
+            LingXiaoBoltzX.jl
+            LingXiaoPIC.jl
+            LingXiaoHermite.jl
+            LingXiaoCoupling.jl
+          )
+          for repo in "${REPOS[@]}"; do
+            git clone --depth=1 "https://github.com/${GITHUB_OWNER}/${repo}.git" "suite/${repo}" || \
+              git clone --depth=1 "https://github.com/henry2004y/${repo}.git" "suite/${repo}"
+          done
+      - name: Run Pure-Julia GPU Roofline Benchmarks
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          JULIA_NUM_PRECOMPILE_TASKS: '2'
+          LINGXIAO_ROOFLINE_QUICK: ${{ inputs.quick && '1' || '0' }}
+        run: |
+          mkdir -p roofline_out
+          OVERLAY_JL=$(mktemp -d)
+          julia --project="$OVERLAY_JL" -e '
+            using Pkg
+            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoLBM.jl", "LingXiaoBoltz.jl")
+                Pkg.develop(path = joinpath(pwd(), "suite", r))
+            end
+            Pkg.add(["CUDA", "KernelAbstractions"])
+            Pkg.instantiate()
+          '
+          julia --project="$OVERLAY_JL" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+            --mode=julia \
+            --toml-out=roofline_out/roofline_julia.toml
+      - name: Run AMReX Double-Precision GPU Roofline Benchmarks
+        if: ${{ (inputs.amrex-dp-prefix || vars.AMREX_DP_CUDA_PREFIX || '') != '' }}
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          JULIA_NUM_PRECOMPILE_TASKS: '2'
+          LINGXIAO_ROOFLINE_QUICK: ${{ inputs.quick && '1' || '0' }}
+          AMREX_DP_PREFIX: ${{ inputs.amrex-dp-prefix || vars.AMREX_DP_CUDA_PREFIX }}
+        run: |
+          OVERLAY_DP=$(mktemp -d)
+          julia --project="$OVERLAY_DP" -e '
+            using Pkg
+            for r in ("AMReX.jl", "Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+                Pkg.develop(path = joinpath(pwd(), "suite", r))
+            end
+            Pkg.add(["CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
+            Pkg.instantiate()
+            @eval using AMReX
+            AMReX.set_amrex_prefix!(ENV["AMREX_DP_PREFIX"])
+            AMReX.set_amrex_precision!(Float64)
+            AMReX.set_amrex_particle_precision!(Float64)
+          '
+          julia --project="$OVERLAY_DP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+            --mode=amrex \
+            --toml-out=roofline_out/roofline_amrex_dp.toml
+      - name: Run AMReX Single-Precision GPU Roofline Benchmarks
+        if: ${{ (inputs.amrex-sp-prefix || vars.AMREX_SP_CUDA_PREFIX || '') != '' }}
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          JULIA_NUM_PRECOMPILE_TASKS: '2'
+          LINGXIAO_ROOFLINE_QUICK: ${{ inputs.quick && '1' || '0' }}
+          AMREX_SP_PREFIX: ${{ inputs.amrex-sp-prefix || vars.AMREX_SP_CUDA_PREFIX }}
+        run: |
+          OVERLAY_SP=$(mktemp -d)
+          julia --project="$OVERLAY_SP" -e '
+            using Pkg
+            for r in ("AMReX.jl", "Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+                Pkg.develop(path = joinpath(pwd(), "suite", r))
+            end
+            Pkg.add(["CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
+            Pkg.instantiate()
+            @eval using AMReX
+            AMReX.set_amrex_prefix!(ENV["AMREX_SP_PREFIX"])
+            AMReX.set_amrex_precision!(Float32)
+            AMReX.set_amrex_particle_precision!(Float32)
+          '
+          julia --project="$OVERLAY_SP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+            --mode=amrex \
+            --toml-out=roofline_out/roofline_amrex_sp.toml
+      - name: Merge Roofline Reports & Compare Baseline (Advisory)
+        run: |
+          INPUTS=$(ls roofline_out/roofline_*.toml | tr '\n' ',' | sed 's/,$//')
+          julia LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+            --mode=merge \
+            --merge-in="$INPUTS" \
+            --baseline=LingXiaoDotGithub/benchmarks/baselines/rtx5070_baseline.toml \
+            --max-regression=0.15 \
+            --toml-out=roofline_out/roofline.toml \
+            --json-out=roofline_out/roofline.json \
+            --md-out=roofline_out/roofline.md
+          cat roofline_out/roofline.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Roofline Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-roofline-${{ github.run_number }}
+          path: |
+            roofline_out/roofline.toml
+            roofline_out/roofline.json
+            roofline_out/roofline.md
+          retention-days: 90

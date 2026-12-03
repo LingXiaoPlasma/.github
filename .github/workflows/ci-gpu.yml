@@ -27,6 +27,31 @@ on:
         required: false
         type: string
         default: ''
+      extra-packages:
+        description: Space-separated overlay packages (never added to repo Project.toml)
+        required: false
+        type: string
+        default: 'CUDA KernelAbstractions Adapt Atomix MPI Serialization'
+      amrex-precision:
+        description: Optional AMReX_REAL precision override ('Float32' or 'Float64')
+        required: false
+        type: string
+        default: ''
+      amrex-particle-precision:
+        description: Optional AMReX_PARTICLE_REAL precision override ('Float32' or 'Float64')
+        required: false
+        type: string
+        default: ''
+      mpi-oversubscribe:
+        description: Pass --oversubscribe to mpiexec (for testing N ranks on fewer GPUs)
+        required: false
+        type: boolean
+        default: false
+      extra-env:
+        description: Optional newline-separated KEY=VALUE pairs exported before running the script
+        required: false
+        type: string
+        default: ''
 
 jobs:
   cuda-gpu:
@@ -49,30 +74,57 @@ jobs:
           '
         env:
           REGISTRY_URL: ${{ inputs.registry-url }}
-      - name: Instantiate & Configure Optional AMReX CUDA Prefix
+      - name: Create Throwaway GPU Overlay & Configure AMReX Preferences
         env:
+          EXTRA_PACKAGES: ${{ inputs.extra-packages }}
           AMREX_PREFIX: ${{ inputs.amrex-prefix }}
+          AMREX_PRECISION: ${{ inputs.amrex-precision }}
+          AMREX_PARTICLE_PRECISION: ${{ inputs.amrex-particle-precision }}
         run: |
-          julia --project=. -e '
+          GPU_OVERLAY=$(mktemp -d)
+          echo "GPU_OVERLAY=$GPU_OVERLAY" >> "$GITHUB_ENV"
+          julia --project="$GPU_OVERLAY" -e '
             using Pkg
+            Pkg.develop(path = pwd())
+            pkgs = filter(!isempty, strip.(split(get(ENV, "EXTRA_PACKAGES", ""))))
+            isempty(pkgs) || Pkg.add(pkgs)
             Pkg.instantiate()
-            pfx = get(ENV, "AMREX_PREFIX", "")
-            if !isempty(pfx)
+
+            pfx = strip(get(ENV, "AMREX_PREFIX", ""))
+            prec = strip(get(ENV, "AMREX_PRECISION", ""))
+            pprec = strip(get(ENV, "AMREX_PARTICLE_PRECISION", ""))
+            if !isempty(pfx) || !isempty(prec) || !isempty(pprec)
                 @eval using AMReX
-                AMReX.set_amrex_prefix!(pfx)
+                !isempty(pfx) && AMReX.set_amrex_prefix!(pfx)
+                !isempty(prec) && AMReX.set_amrex_precision!(prec == "Float32" ? Float32 : Float64)
+                !isempty(pprec) && AMReX.set_amrex_particle_precision!(pprec == "Float32" ? Float32 : Float64)
             end
           '
+      - name: Export extra environment variables
+        if: ${{ inputs.extra-env != '' }}
+        env:
+          EXTRA_ENV: ${{ inputs.extra-env }}
+        run: |
+          printf '%s\n' "$EXTRA_ENV" | while IFS= read -r line; do
+            [ -n "$line" ] && echo "$line" >> "$GITHUB_ENV"
+          done
       - name: Run GPU test script
         env:
           OMP_NUM_THREADS: '1'
           OPENBLAS_NUM_THREADS: '1'
+          JULIA_NUM_PRECOMPILE_TASKS: '2'
           GPU_SCRIPT: ${{ inputs.script }}
           MPI_RANKS: ${{ inputs.mpi-ranks }}
+          MPI_OVERSUBSCRIBE: ${{ inputs.mpi-oversubscribe }}
         run: |
+          OVERSUB=""
+          if [ "$MPI_OVERSUBSCRIBE" = "true" ]; then
+            OVERSUB="--oversubscribe"
+          fi
           if [ -z "$MPI_RANKS" ]; then
-            julia --project=. "$GPU_SCRIPT"
+            julia --project="$GPU_OVERLAY" "$GPU_SCRIPT"
           else
             for np in $MPI_RANKS; do
-              mpiexec -n "$np" julia --project=. "$GPU_SCRIPT"
+              mpiexec $OVERSUB -n "$np" julia --project="$GPU_OVERLAY" "$GPU_SCRIPT"
             done
           fi
