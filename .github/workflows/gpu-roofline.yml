@@ -10,13 +10,13 @@ on:
         required: false
         type: boolean
         default: false
-      amrex-dp-prefix:
-        description: Optional Float64 CUDA-enabled AMReX install prefix
+      jlamrex-dp-lib:
+        description: Optional Float64 custom libjlamrex shared library path (defaults to jlamrex_jll CUDA 13.2 artifact)
         required: false
         type: string
         default: ''
-      amrex-sp-prefix:
-        description: Optional Float32 CUDA-enabled AMReX install prefix
+      jlamrex-sp-lib:
+        description: Optional Float32 custom libjlamrex shared library path
         required: false
         type: string
         default: ''
@@ -32,13 +32,13 @@ on:
         required: false
         type: boolean
         default: false
-      amrex-dp-prefix:
-        description: Optional Float64 CUDA-enabled AMReX install prefix
+      jlamrex-dp-lib:
+        description: Optional Float64 custom libjlamrex shared library path (defaults to jlamrex_jll CUDA 13.2 artifact)
         required: false
         type: string
         default: ''
-      amrex-sp-prefix:
-        description: Optional Float32 CUDA-enabled AMReX install prefix
+      jlamrex-sp-lib:
+        description: Optional Float32 custom libjlamrex shared library path
         required: false
         type: string
         default: ''
@@ -68,7 +68,6 @@ jobs:
         run: |
           mkdir -p suite
           REPOS=(
-            AMReX.jl
             Exosphere.jl
             IonosphereElectrodynamics.jl
             LingXiaoBase.jl
@@ -107,51 +106,49 @@ jobs:
             --mode=julia \
             --toml-out=roofline_out/roofline_julia.toml
       - name: Run AMReX Double-Precision GPU Roofline Benchmarks
-        if: ${{ (inputs.amrex-dp-prefix || vars.AMREX_DP_CUDA_PREFIX || '') != '' }}
         env:
           OMP_NUM_THREADS: '1'
           OPENBLAS_NUM_THREADS: '1'
           JULIA_NUM_PRECOMPILE_TASKS: '2'
           LINGXIAO_ROOFLINE_QUICK: ${{ inputs.quick && '1' || '0' }}
-          AMREX_DP_PREFIX: ${{ inputs.amrex-dp-prefix || vars.AMREX_DP_CUDA_PREFIX }}
+          JLAMREX_DP_LIB: ${{ inputs.jlamrex-dp-lib || vars.AMREX_DP_JLAMREX_LIB || '' }}
         run: |
           OVERLAY_DP=$(mktemp -d)
           julia --project="$OVERLAY_DP" -e '
             using Pkg
-            for r in ("AMReX.jl", "Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
                 Pkg.develop(path = joinpath(pwd(), "suite", r))
             end
-            Pkg.add(["CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
+            Pkg.add(["AMReX", "CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
             Pkg.instantiate()
-            @eval using AMReX
-            AMReX.set_amrex_prefix!(ENV["AMREX_DP_PREFIX"])
-            AMReX.set_amrex_precision!(Float64)
-            AMReX.set_amrex_particle_precision!(Float64)
+            lib = strip(get(ENV, "JLAMREX_DP_LIB", ""))
+            if !isempty(lib)
+                @eval using AMReX
+                AMReX.set_jlamrex_lib!(lib)
+            end
           '
           julia --project="$OVERLAY_DP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
             --mode=amrex \
             --toml-out=roofline_out/roofline_amrex_dp.toml
       - name: Run AMReX Single-Precision GPU Roofline Benchmarks
-        if: ${{ (inputs.amrex-sp-prefix || vars.AMREX_SP_CUDA_PREFIX || '') != '' }}
+        if: ${{ (inputs.jlamrex-sp-lib || vars.AMREX_SP_JLAMREX_LIB || '') != '' }}
         env:
           OMP_NUM_THREADS: '1'
           OPENBLAS_NUM_THREADS: '1'
           JULIA_NUM_PRECOMPILE_TASKS: '2'
           LINGXIAO_ROOFLINE_QUICK: ${{ inputs.quick && '1' || '0' }}
-          AMREX_SP_PREFIX: ${{ inputs.amrex-sp-prefix || vars.AMREX_SP_CUDA_PREFIX }}
+          JLAMREX_SP_LIB: ${{ inputs.jlamrex-sp-lib || vars.AMREX_SP_JLAMREX_LIB }}
         run: |
           OVERLAY_SP=$(mktemp -d)
           julia --project="$OVERLAY_SP" -e '
             using Pkg
-            for r in ("AMReX.jl", "Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
                 Pkg.develop(path = joinpath(pwd(), "suite", r))
             end
-            Pkg.add(["CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
+            Pkg.add(["AMReX", "CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
             Pkg.instantiate()
             @eval using AMReX
-            AMReX.set_amrex_prefix!(ENV["AMREX_SP_PREFIX"])
-            AMReX.set_amrex_precision!(Float32)
-            AMReX.set_amrex_particle_precision!(Float32)
+            AMReX.set_jlamrex_lib!(ENV["JLAMREX_SP_LIB"])
           '
           julia --project="$OVERLAY_SP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
             --mode=amrex \

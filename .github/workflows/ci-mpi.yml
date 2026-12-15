@@ -72,6 +72,6 @@ jobs:
           if [ "${{ inputs.mpi-provider }}" = "system_openmpi" ]; then
             OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 mpiexec --oversubscribe -n ${{ matrix.nprocs }} julia --project=. "${{ inputs.script }}"
           else
-            MPIEXEC=$(julia --project=. -e 'using AMReX; print(AMReX.AMReX_jll.MPICH_jll.mpiexec().exec[1])')
+            MPIEXEC=$(julia --project=. -e 'using AMReX; jll_sym = Symbol(AMReX.jlamrex_jll.MPIPreferences.binary); print(isdefined(AMReX.jlamrex_jll, jll_sym) ? getfield(AMReX.jlamrex_jll, jll_sym).mpiexec().exec[1] : get(ENV, "JULIA_MPIEXEC", "mpiexec"))')
             env -u LD_LIBRARY_PATH OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 "$MPIEXEC" -n ${{ matrix.nprocs }} julia --project=. "${{ inputs.script }}"
           fi

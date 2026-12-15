@@ -8,12 +8,10 @@ This document is the suite-wide reference for NVIDIA CUDA GPU execution, precisi
 
 - **No `CUDA` dependency in any `Project.toml`:** GPU kernels live strictly in weak-dependency package extensions (`[weakdeps] KernelAbstractions, Adapt, Atomix` + `ext/*KAExt.jl` and `ext/*CUDAExt.jl`). Default CPU installs incur zero CUDA precompile or TTFX overhead (`<= +0.20 s` budget enforced per phase).
 - **Zero scalar indexing:** All GPU kernels, reductions, and multi-rank exchanges run under `CUDA.allowscalar(false)` (`LingXiaoTest` + `GPUArraysCore.allowscalar(false)`).
-- **Opt-in GPU-enabled AMReX (`Preferences.jl`):** By default `AMReX.jl` uses CPU `AMReX_jll`. GPU execution switches cleanly via an external overlay environment without modifying repository files or writing `LocalPreferences.toml` inside package checkouts:
+- **CUDA 13.2 & Custom `jlamrex` Builds (`jlamrex_jll` / `Preferences.jl`):** On supported `x86_64-linux-gnu` systems with CUDA 13.2, `AMReX.jl` automatically uses the prebuilt CUDA 13.2 `jlamrex_jll` artifact (or CPU elsewhere). For custom CUDA architectures, `Float32` precision, or system MPI, switch cleanly in an external overlay environment without modifying repository files or writing `LocalPreferences.toml` inside package checkouts:
   ```julia
   using AMReX
-  AMReX.set_amrex_prefix!("/path/to/amrex-cuda-dp")
-  AMReX.set_amrex_precision!(Float64)          # or Float32
-  AMReX.set_amrex_particle_precision!(Float64) # or Float32
+  AMReX.set_jlamrex_lib!("/opt/jlamrex-sp/lib/libjlamrex.so") # restart Julia afterwards
   ```
 - **Single-stream CUDA synchronization:** `AMReX.with_julia_stream` aligns AMReX operations on `CUDA.stream()` with lazy device synchronization (`AMReX.sync_julia_stream!()`), while `LingXiaoBase.stage_to_host!` and `AMReX.copy_mf_to_host!` isolate host diagnostics/I/O.
 
@@ -24,7 +22,7 @@ This document is the suite-wide reference for NVIDIA CUDA GPU execution, precisi
 | Package | GPU Mechanism | Verified Native GPU Capabilities | Host-Staged / CPU-Only Exceptions |
 | :--- | :--- | :--- | :--- |
 | **`LingXiaoBase.jl`** | `LingXiaoBaseCUDAExt`, `LingXiaoBaseAMReXExt`, `LingXiaoBaseMPIExt` | `device_workspace`, `allocate_backend`, `pinned_buffer`, `stage_to_host!`, `bind_local_gpu!`, `local_comm_rank`, `local_comm_size`, `BatchedMFDescriptor` host staging | Non-CUDA vendor backends (`AMDGPU`/`Metal`/`oneAPI`) fall back to generic `KA` stubs without vendor extensions |
-| **`AMReX.jl`** | Custom CUDA C++ shim (`Preferences.jl`) + `AMReXCUDAExt` | `is_gpu_build()`, `is_device_accessible()`, `BatchedMFDescriptor`, `DenseBins`, `with_julia_stream`, `bind_cuda_device!()`, `GenericMPIDistVector` (`Krylov.gmres!` / `LinearAlgebra`), `MLMG`/`MLPoisson`, GPU `Redistribute()`, `Float64`/`Float32` `REAL` & `PARTICLE_REAL` | Requires user-built CUDA AMReX library (`AMReX_jll` is CPU-only); `amrex_gpu_aware_mpi()` requires CUDA-aware MPI transport when enabled |
+| **`AMReX.jl`** | `jlamrex_jll` CUDA 13.2 / custom `libjlamrex` (`Preferences.jl`) + `AMReXCUDAExt` | `is_gpu_build()`, `is_device_accessible()`, `BatchedMFDescriptor`, `DenseBins`, `with_julia_stream`, `bind_cuda_device!()`, `GenericMPIDistVector` (`Krylov.gmres!` / `LinearAlgebra`), `MLMG`/`MLPoisson`, GPU `Redistribute()`, `Float64`/`Float32` `REAL` & `PARTICLE_REAL` | Default `jlamrex_jll` provides CPU + CUDA 13.2 `Float64`; `Float32` or custom CUDA arch/MPI requires a local `libjlamrex` via `AMReX.set_jlamrex_lib!`; `amrex_gpu_aware_mpi()` requires CUDA-aware MPI transport |
 | **`LingXiaoLBM.jl`** | Pure-Julia `KernelAbstractions` + `LingXiaoBaseCUDAExt` (`CUDABackend()`) | 1D/2D/3D Isothermal & Compressible Hydro + MHD (`BGK`, `TRT`, `MRT`, `HRR`, `:vectorial`, `boris_cA`, Dedner GLM, `hall_di`), `Float64` & `Float32`, Bouzidi/magnetosphere obstacles, static `2:1` nested refinement + `repartition = true`, multi-rank MPI (`LingXiaoLBMMPIExt`) | `NestedRefinement` `repartition = true` exchanges and VTK/JLD2 I/O stage transfer slabs through host buffers when `gpu_aware_mpi == false`; `IonosphereCoupler` spherical solve runs on host |
 | **`LingXiaoBoltz.jl`** | Pure-Julia `KernelAbstractions` + `LingXiaoBaseCUDAExt` (`CUDABackend()`) | 1D3V/2D3V/3D3V (`P ∈ {2,3,4,5}`, decoupled `Pv`), `:ssprk3`, `:lowstorage_rk2`, `:implicit_midpoint`, `:imex_ark2` (`P <= 4` Jacobi block sweeps), `:lts`, `:boris_strang`, `:poisson_rk2` & `:quasineutral` (device `Krylov.gmres!`), `NeutralBGK`, `IonNeutralSource`, `Dougherty`, open/wall/inflow BCs, obstacles, mixed `F64_F64`/`F32_F64`/`F32_F32`, multi-rank MPI (`dev_send`/`dev_recv`) | `CoulombCollisionOperator` stages via persistent host workspace; `:cgl`/`:inertial` electron closures, `adapt_sparse = true`, and `IonosphereCoupler` remain host-staged |
 | **`LingXiaoFluid.jl`** | `LingXiaoFluidKAExt` over `AMReX.BatchedMFDescriptor` | `MhdEq` (`MhdPhysics`, HLLD/Linde/Rusanov, MC3/Minmod, GLM, Hall/resistivity), `FiveMomentEq{2}`, `MultiFluid`, semi-implicit `MLMG` + GPU `MPIDistVector` GMRES, implicit cell-diagonal block-Jacobi, 2-level dynamic AMR (`max_level >= 1`), `SphericalHarmonicField` pre-tabulated `B0`, `Float64` & `Float32` | Non-periodic plotfile/checkpoint VTK/HDF5 I/O and host diagnostics copy `MultiFab`s to pinned host buffers |
@@ -42,7 +40,7 @@ This document is the suite-wide reference for NVIDIA CUDA GPU execution, precisi
   - `LingXiaoLBM`: parameterized by `FT` (`Float64`, `Float32`). Parity verified against CPU (`rtol = 1e-12` / `1e-5`).
   - `LingXiaoBoltz`: independent `FT` (VDF) and `FTF` (fields) yielding `F64_F64`, mixed `F32_F64`, and full `F32_F32`.
 - **AMReX-Backed (`Float64`, Mixed `Float32`/`Float64`, Full `Float32`):**
-  - `LingXiaoFluid` & `LingXiaoPIC`: inherit `AMReX.AMREX_REAL_TYPE` and `AMReX.AMREX_PARTICLE_REAL_TYPE` via `Preferences.jl` (`set_amrex_precision!`, `set_amrex_particle_precision!`).
+  - `LingXiaoFluid` & `LingXiaoPIC`: inherit `AMReX.AMREX_REAL_TYPE` and `AMReX.AMREX_PARTICLE_REAL_TYPE` detected from the active `libjlamrex` library (`jlamrex_jll` or `AMReX.set_jlamrex_lib!`).
   - `LingXiaoBoltzX` & `LingXiaoHermite`: parameterize kinetic distribution arrays independently on `FT`, verified in full `Float64`, mixed `FT = Float32` on `Float64` AMReX, and full `F32_AMReX32` (`FT = Float32` on `Float32` AMReX).
 
 ### Multi-GPU MPI Support (`Phase 5B`)

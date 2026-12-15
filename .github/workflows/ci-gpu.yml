@@ -22,8 +22,8 @@ on:
         required: false
         type: string
         default: ''
-      amrex-prefix:
-        description: Optional custom CUDA-enabled AMReX install prefix
+      jlamrex-lib:
+        description: Optional custom libjlamrex shared library path (defaults to jlamrex_jll CUDA 13.2 artifact)
         required: false
         type: string
         default: ''
@@ -32,16 +32,6 @@ on:
         required: false
         type: string
         default: 'CUDA KernelAbstractions Adapt Atomix MPI Serialization'
-      amrex-precision:
-        description: Optional AMReX_REAL precision override ('Float32' or 'Float64')
-        required: false
-        type: string
-        default: ''
-      amrex-particle-precision:
-        description: Optional AMReX_PARTICLE_REAL precision override ('Float32' or 'Float64')
-        required: false
-        type: string
-        default: ''
       mpi-oversubscribe:
         description: Pass --oversubscribe to mpiexec (for testing N ranks on fewer GPUs)
         required: false
@@ -77,9 +67,7 @@ jobs:
       - name: Create Throwaway GPU Overlay & Configure AMReX Preferences
         env:
           EXTRA_PACKAGES: ${{ inputs.extra-packages }}
-          AMREX_PREFIX: ${{ inputs.amrex-prefix }}
-          AMREX_PRECISION: ${{ inputs.amrex-precision }}
-          AMREX_PARTICLE_PRECISION: ${{ inputs.amrex-particle-precision }}
+          JLAMREX_LIB: ${{ inputs.jlamrex-lib }}
         run: |
           GPU_OVERLAY=$(mktemp -d)
           echo "GPU_OVERLAY=$GPU_OVERLAY" >> "$GITHUB_ENV"
@@ -90,14 +78,10 @@ jobs:
             isempty(pkgs) || Pkg.add(pkgs)
             Pkg.instantiate()
 
-            pfx = strip(get(ENV, "AMREX_PREFIX", ""))
-            prec = strip(get(ENV, "AMREX_PRECISION", ""))
-            pprec = strip(get(ENV, "AMREX_PARTICLE_PRECISION", ""))
-            if !isempty(pfx) || !isempty(prec) || !isempty(pprec)
+            lib = strip(get(ENV, "JLAMREX_LIB", ""))
+            if !isempty(lib)
                 @eval using AMReX
-                !isempty(pfx) && AMReX.set_amrex_prefix!(pfx)
-                !isempty(prec) && AMReX.set_amrex_precision!(prec == "Float32" ? Float32 : Float64)
-                !isempty(pprec) && AMReX.set_amrex_particle_precision!(pprec == "Float32" ? Float32 : Float64)
+                AMReX.set_jlamrex_lib!(lib)
             end
           '
       - name: Export extra environment variables
