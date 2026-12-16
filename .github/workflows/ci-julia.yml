@@ -7,7 +7,7 @@ on:
         description: JSON array of Julia versions
         required: false
         type: string
-        default: '["1.11", "1"]'
+        default: '["1"]'
       os-list:
         description: JSON array of runner OSes
         required: false
