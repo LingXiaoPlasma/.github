@@ -22,18 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout upstream PR
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           path: upstream
       - name: Checkout downstream repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: ${{ matrix.repo }}
           path: downstream
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Test downstream against upstream PR
         env:
           OMP_NUM_THREADS: 1

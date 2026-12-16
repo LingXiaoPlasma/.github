@@ -53,15 +53,15 @@ jobs:
     runs-on: ${{ inputs.runner-label || 'self-hosted-cuda' }}
     steps:
       - name: Checkout LingXiaoPlasma/.github
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           path: dot-github
       - name: Verify NVIDIA GPU availability
         run: nvidia-smi
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Checkout LingXiaoPlasma Suite Repositories
         env:
           GITHUB_OWNER: ${{ github.repository_owner }}

@@ -47,13 +47,13 @@ jobs:
   cuda-gpu:
     runs-on: ${{ inputs.runner-label }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Verify NVIDIA GPU availability
         run: nvidia-smi
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Add LingXiaoRegistry (if configured)
         if: ${{ inputs.registry-url != '' }}
         run: |
