@@ -52,10 +52,10 @@ jobs:
   roofline:
     runs-on: ${{ inputs.runner-label || 'self-hosted-cuda' }}
     steps:
-      - name: Checkout LingXiaoDotGithub
+      - name: Checkout LingXiaoPlasma/.github
         uses: actions/checkout@v4
         with:
-          path: LingXiaoDotGithub
+          path: dot-github
       - name: Verify NVIDIA GPU availability
         run: nvidia-smi
       - uses: julia-actions/setup-julia@v2
@@ -68,8 +68,6 @@ jobs:
         run: |
           mkdir -p suite
           REPOS=(
-            Exosphere.jl
-            IonosphereElectrodynamics.jl
             LingXiaoBase.jl
             LingXiaoIO.jl
             LingXiaoTest.jl
@@ -83,7 +81,7 @@ jobs:
           )
           for repo in "${REPOS[@]}"; do
             git clone --depth=1 "https://github.com/${GITHUB_OWNER}/${repo}.git" "suite/${repo}" || \
-              git clone --depth=1 "https://github.com/henry2004y/${repo}.git" "suite/${repo}"
+              git clone --depth=1 "https://github.com/LingXiaoPlasma/${repo}.git" "suite/${repo}"
           done
       - name: Run Pure-Julia GPU Roofline Benchmarks
         env:
@@ -96,13 +94,13 @@ jobs:
           OVERLAY_JL=$(mktemp -d)
           julia --project="$OVERLAY_JL" -e '
             using Pkg
-            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoLBM.jl", "LingXiaoBoltz.jl")
+            for r in ("LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoLBM.jl", "LingXiaoBoltz.jl")
                 Pkg.develop(path = joinpath(pwd(), "suite", r))
             end
             Pkg.add(["CUDA", "KernelAbstractions"])
             Pkg.instantiate()
           '
-          julia --project="$OVERLAY_JL" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+          julia --project="$OVERLAY_JL" dot-github/benchmarks/gpu_roofline.jl \
             --mode=julia \
             --toml-out=roofline_out/roofline_julia.toml
       - name: Run AMReX Double-Precision GPU Roofline Benchmarks
@@ -116,7 +114,7 @@ jobs:
           OVERLAY_DP=$(mktemp -d)
           julia --project="$OVERLAY_DP" -e '
             using Pkg
-            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+            for r in ("LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
                 Pkg.develop(path = joinpath(pwd(), "suite", r))
             end
             Pkg.add(["AMReX", "CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
@@ -127,7 +125,7 @@ jobs:
                 AMReX.set_jlamrex_lib!(lib)
             end
           '
-          julia --project="$OVERLAY_DP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+          julia --project="$OVERLAY_DP" dot-github/benchmarks/gpu_roofline.jl \
             --mode=amrex \
             --toml-out=roofline_out/roofline_amrex_dp.toml
       - name: Run AMReX Single-Precision GPU Roofline Benchmarks
@@ -142,7 +140,7 @@ jobs:
           OVERLAY_SP=$(mktemp -d)
           julia --project="$OVERLAY_SP" -e '
             using Pkg
-            for r in ("Exosphere.jl", "IonosphereElectrodynamics.jl", "LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
+            for r in ("LingXiaoBase.jl", "LingXiaoIO.jl", "LingXiaoTest.jl", "LingXiaoFluid.jl", "LingXiaoBoltzX.jl", "LingXiaoPIC.jl", "LingXiaoHermite.jl", "LingXiaoCoupling.jl")
                 Pkg.develop(path = joinpath(pwd(), "suite", r))
             end
             Pkg.add(["AMReX", "CUDA", "KernelAbstractions", "Adapt", "Atomix", "Krylov", "LinearOperators", "StaticArrays"])
@@ -150,16 +148,16 @@ jobs:
             @eval using AMReX
             AMReX.set_jlamrex_lib!(ENV["JLAMREX_SP_LIB"])
           '
-          julia --project="$OVERLAY_SP" LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+          julia --project="$OVERLAY_SP" dot-github/benchmarks/gpu_roofline.jl \
             --mode=amrex \
             --toml-out=roofline_out/roofline_amrex_sp.toml
       - name: Merge Roofline Reports & Compare Baseline (Advisory)
         run: |
           INPUTS=$(ls roofline_out/roofline_*.toml | tr '\n' ',' | sed 's/,$//')
-          julia LingXiaoDotGithub/benchmarks/gpu_roofline.jl \
+          julia dot-github/benchmarks/gpu_roofline.jl \
             --mode=merge \
             --merge-in="$INPUTS" \
-            --baseline=LingXiaoDotGithub/benchmarks/baselines/rtx5070_baseline.toml \
+            --baseline=dot-github/benchmarks/baselines/rtx5070_baseline.toml \
             --max-regression=0.15 \
             --toml-out=roofline_out/roofline.toml \
             --json-out=roofline_out/roofline.json \
