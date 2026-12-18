@@ -654,7 +654,7 @@ function run_amrex_mode(opts::CLIOpts)
                         :e; q = FT(-1.0), m = FT(1.0), Nv = (8, 8, 8),
                         u = (FT(0.02), FT(-0.01), FT(0.0)),
                         alpha = (FT(0.25), FT(0.25), FT(0.25)),
-                        collisions = LingXiaoHermite.KoshkarovCubicCollisions(stepper === :imex_ars222 ? FT(50.0) : FT(0.5)),
+                        collisions = LingXiaoHermite.CubicCollisions(stepper === :imex_ars222 ? FT(50.0) : FT(0.5)),
                         FT = FT,
                     )
                     sim = LingXiaoHermite.HermiteSimulation(;

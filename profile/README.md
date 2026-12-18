@@ -7,7 +7,7 @@ A modular, GPU- and MPI-capable Julia ecosystem for space, astrophysical, and la
 ### Foundation & Utilities
 | Package | Description |
 | :--- | :--- |
-| [`LingXiaoBase.jl`](https://github.com/LingXiaoPlasma/LingXiaoBase.jl) | Zero-solver foundation: `CommonSolve` verbs, abstract plasma/grid/unit types, bit masks, SDF geometry, GLL spectral-element basis/mortars, and backend/MPI helpers |
+| [`LingXiaoBase.jl`](https://github.com/LingXiaoPlasma/LingXiaoBase.jl) | Solver-independent foundation: `CommonSolve` verbs, abstract plasma/grid/unit types, bit masks, SDF geometry, GLL spectral-element basis/mortars, and backend/MPI helpers |
 | [`LingXiaoIO.jl`](https://github.com/LingXiaoPlasma/LingXiaoIO.jl) | Unified VTK, JLD2 checkpoint/restart, and AMReX plotfile I/O via weak-dependency extensions |
 | [`LingXiaoTest.jl`](https://github.com/LingXiaoPlasma/LingXiaoTest.jl) | Shared test, code-hygiene (`Aqua`/`ExplicitImports`/`JET`), dispersion-relation, and SWMF round-trip utilities |
 | [`LingXiaoBenchmarks.jl`](https://github.com/LingXiaoPlasma/LingXiaoBenchmarks.jl) | Cross-model verification and performance benchmark harness |
