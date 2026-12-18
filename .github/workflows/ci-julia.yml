@@ -53,6 +53,10 @@ on:
         required: false
         type: string
         default: 'test/test_gpu_emulation.jl'
+    secrets:
+      CODECOV_TOKEN:
+        description: Optional Codecov upload token
+        required: false
 
 jobs:
   format:
@@ -127,9 +131,16 @@ jobs:
         if: ${{ inputs.run-jet }}
         continue-on-error: true
         run: julia --project=. "${{ inputs.jet-script }}"
+      - name: Process Julia coverage
+        if: ${{ inputs.codecov && matrix.os == 'ubuntu-latest' && matrix.julia == '1' }}
+        uses: julia-actions/julia-processcoverage@v1
       - name: Upload coverage to Codecov
         if: ${{ inputs.codecov && matrix.os == 'ubuntu-latest' && matrix.julia == '1' }}
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
 
   gpu-emulation:
     if: ${{ inputs.run-gpu-emulation }}
