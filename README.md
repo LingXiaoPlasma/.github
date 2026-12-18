@@ -1,6 +1,6 @@
 # LingXiaoPlasma/.github
 
-Centralized reusable GitHub Actions workflows and templates for the **LingXiaoPlasma** organization (`LingXiaoBase.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, `LingXiaoBenchmarks.jl`, and the 6 plasma solver packages, alongside registered dependencies such as `AMReX.jl`, `Exosphere.jl`, and `IonosphereElectrodynamics.jl` in Julia `General`).
+Centralized reusable GitHub Actions workflows and templates for the **LingXiaoPlasma** organization (`LingXiaoBase.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, `LingXiaoBenchmarks.jl`, and the 6 plasma solver packages, alongside ecosystem dependencies such as `AMReX.jl`, `Exosphere.jl`, and `IonosphereElectrodynamics.jl`).
 
 ## Reusable Workflows
 

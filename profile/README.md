@@ -19,7 +19,7 @@ A modular, GPU- and MPI-capable Julia ecosystem for space, astrophysical, and la
 | [`LingXiaoBoltz.jl`](https://github.com/LingXiaoPlasma/LingXiaoBoltz.jl) | Discontinuous Galerkin (DG) Vlasov–Maxwell kinetic plasma solver |
 
 ### AMReX-Backed AMR Solvers
-Built on block-structured Adaptive Mesh Refinement via [`AMReX.jl`](https://github.com/henry2004y/AMReX.jl) (registered in Julia `General`):
+Built on block-structured Adaptive Mesh Refinement via [`AMReX.jl`](https://github.com/henry2004y/AMReX.jl):
 
 | Package | Description |
 | :--- | :--- |
