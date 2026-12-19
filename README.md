@@ -7,8 +7,6 @@ Centralized reusable GitHub Actions workflows, organization branding assets, and
 ## Branding Assets
 
 - [`assets/logo.svg`](assets/logo.svg) — Canonical transparent vector logo (Aurora Borealis palette: `#1E2A5E`, `#22D3EE`, `#34D399`).
-- [`assets/logo.png`](assets/logo.png) — `512×512` transparent PNG export.
-- [`assets/logo-avatar.png`](assets/logo-avatar.png) — `512×512` PNG on a solid white background for the GitHub organization avatar.
 
 ## Reusable Workflows
 
