@@ -1,6 +1,14 @@
 # LingXiaoPlasma/.github
 
-Centralized reusable GitHub Actions workflows and templates for the **LingXiaoPlasma** organization (`LingXiaoBase.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, `LingXiaoBenchmarks.jl`, and the 6 plasma solver packages, alongside ecosystem dependencies such as `AMReX.jl`, `Exosphere.jl`, and `IonosphereElectrodynamics.jl`).
+<img align="right" src="assets/logo.svg" alt="LingXiaoPlasma logo" width="110">
+
+Centralized reusable GitHub Actions workflows, organization branding assets, and templates for the **LingXiaoPlasma** (**灵鸮 / 凌霄**, *Língxiāo*) organization (`LingXiaoBase.jl`, `LingXiaoIO.jl`, `LingXiaoTest.jl`, `LingXiaoCoupling.jl`, `LingXiaoBenchmarks.jl`, and the 6 plasma solver packages, alongside ecosystem dependencies such as `AMReX.jl`, `Exosphere.jl`, and `IonosphereElectrodynamics.jl`).
+
+## Branding Assets
+
+- [`assets/logo.svg`](assets/logo.svg) — Canonical transparent vector logo (Aurora Borealis palette: `#1E2A5E`, `#22D3EE`, `#34D399`).
+- [`assets/logo.png`](assets/logo.png) — `512×512` transparent PNG export.
+- [`assets/logo-avatar.png`](assets/logo-avatar.png) — `512×512` PNG on a solid white background for the GitHub organization avatar.
 
 ## Reusable Workflows
 

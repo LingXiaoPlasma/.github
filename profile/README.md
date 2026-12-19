@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/LingXiaoPlasma/.github/main/assets/logo.svg" alt="LingXiaoPlasma logo" width="160">
+</p>
+
 # LingXiaoPlasma
 
-A modular, GPU- and MPI-capable Julia ecosystem for space, astrophysical, and laboratory plasma simulations.
+A modular, GPU- and MPI-capable Julia ecosystem for space, astrophysical, and laboratory plasma simulations (**灵鸮 / 凌霄**, *Língxiāo*).
 
 ## Ecosystem Architecture
 
