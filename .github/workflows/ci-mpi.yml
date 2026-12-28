@@ -53,8 +53,37 @@ jobs:
           REGISTRY_URL: ${{ inputs.registry-url }}
       - name: Configure MPIPreferences & Instantiate
         run: |
-          julia --project=. -e '
-            using Pkg
+          julia -e '
+            using Pkg, TOML
+            root_dir = pwd()
+            proj = TOML.parsefile(joinpath(root_dir, "Project.toml"))
+            test_dir = joinpath(ENV["RUNNER_TEMP"], "mpi_test_env")
+            mkpath(test_dir)
+            test_proj = Dict{String, Any}()
+            deps = copy(get(proj, "deps", Dict{String, Any}()))
+            extras = get(proj, "extras", Dict{String, Any}())
+            for name in get(get(proj, "targets", Dict{String, Any}()), "test", String[])
+                haskey(extras, name) && (deps[name] = extras[name])
+            end
+            deps[proj["name"]] = proj["uuid"]
+            test_proj["deps"] = deps
+            haskey(proj, "compat") && (test_proj["compat"] = proj["compat"])
+            sources = Dict{String, Any}()
+            for (k, v) in get(proj, "sources", Dict{String, Any}())
+                if v isa Dict && haskey(v, "path") && !isabspath(v["path"])
+                    v2 = copy(v)
+                    v2["path"] = abspath(root_dir, v["path"])
+                    sources[k] = v2
+                else
+                    sources[k] = v
+                end
+            end
+            sources[proj["name"]] = Dict("path" => root_dir)
+            test_proj["sources"] = sources
+            open(joinpath(test_dir, "Project.toml"), "w") do io
+                TOML.print(io, test_proj)
+            end
+            Pkg.activate(test_dir)
             Pkg.instantiate()
             if ENV["MPI_PROVIDER"] == "system_openmpi"
                 Pkg.add("MPIPreferences"; preserve = Pkg.PRESERVE_ALL)
@@ -64,22 +93,25 @@ jobs:
                 @eval using MPIPreferences
                 MPIPreferences.use_jll_binary("MPICH_jll")
             end
+            open(ENV["GITHUB_ENV"], "a") do io
+                println(io, "MPI_TEST_PROJECT=", test_dir)
+            end
           '
         env:
           MPI_PROVIDER: ${{ inputs.mpi-provider }}
       - name: Run MPI test script (${{ matrix.nprocs }} ranks)
         run: |
           if [ "${{ inputs.mpi-provider }}" = "system_openmpi" ]; then
-            OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 mpiexec --oversubscribe -n ${{ matrix.nprocs }} julia --project=. "${{ inputs.script }}"
+            OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 mpiexec --oversubscribe -n ${{ matrix.nprocs }} julia --project="$MPI_TEST_PROJECT" "${{ inputs.script }}"
           else
-            julia --project=. -e '
+            julia --project="$MPI_TEST_PROJECT" -e '
               using AMReX
               jll_sym = Symbol(AMReX.jlamrex_jll.MPIPreferences.binary)
               mpiexec_cmd = isdefined(AMReX.jlamrex_jll, jll_sym) ?
                   getfield(AMReX.jlamrex_jll, jll_sym).mpiexec() :
                   Cmd([get(ENV, "JULIA_MPIEXEC", "mpiexec")])
               cmd = setenv(
-                  `$(mpiexec_cmd.exec) -n $(ARGS[1]) env -u LD_LIBRARY_PATH OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(Base.julia_cmd()) --project=. $(ARGS[2])`,
+                  `$(mpiexec_cmd.exec) -n $(ARGS[1]) env -u LD_LIBRARY_PATH OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(Base.julia_cmd()) --project=$(ENV["MPI_TEST_PROJECT"]) $(ARGS[2])`,
                   mpiexec_cmd.env === nothing ? copy(ENV) : mpiexec_cmd.env,
               )
               run(cmd)
