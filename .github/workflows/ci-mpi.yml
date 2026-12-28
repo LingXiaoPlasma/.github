@@ -41,10 +41,11 @@ jobs:
           version: '1'
       - uses: julia-actions/cache@v3
       - name: Configure git credentials for private org repos
-        if: ${{ secrets.ORG_TOKEN != '' }}
         run: |
-          git config --global url."https://x-access-token:${ORG_TOKEN}@github.com/LingXiaoPlasma/".insteadOf "https://github.com/LingXiaoPlasma/"
-          echo "JULIA_PKG_USE_CLI_GIT=true" >> "$GITHUB_ENV"
+          if [ -n "${ORG_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${ORG_TOKEN}@github.com/LingXiaoPlasma/".insteadOf "https://github.com/LingXiaoPlasma/"
+            echo "JULIA_PKG_USE_CLI_GIT=true" >> "$GITHUB_ENV"
+          fi
         env:
           ORG_TOKEN: ${{ secrets.ORG_TOKEN }}
       - name: Install system OpenMPI
