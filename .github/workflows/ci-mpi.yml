@@ -72,6 +72,16 @@ jobs:
           if [ "${{ inputs.mpi-provider }}" = "system_openmpi" ]; then
             OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 mpiexec --oversubscribe -n ${{ matrix.nprocs }} julia --project=. "${{ inputs.script }}"
           else
-            MPIEXEC=$(julia --project=. -e 'using AMReX; jll_sym = Symbol(AMReX.jlamrex_jll.MPIPreferences.binary); print(isdefined(AMReX.jlamrex_jll, jll_sym) ? getfield(AMReX.jlamrex_jll, jll_sym).mpiexec().exec[1] : get(ENV, "JULIA_MPIEXEC", "mpiexec"))')
-            env -u LD_LIBRARY_PATH OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 "$MPIEXEC" -n ${{ matrix.nprocs }} julia --project=. "${{ inputs.script }}"
+            julia --project=. -e '
+              using AMReX
+              jll_sym = Symbol(AMReX.jlamrex_jll.MPIPreferences.binary)
+              mpiexec_cmd = isdefined(AMReX.jlamrex_jll, jll_sym) ?
+                  getfield(AMReX.jlamrex_jll, jll_sym).mpiexec() :
+                  Cmd([get(ENV, "JULIA_MPIEXEC", "mpiexec")])
+              cmd = setenv(
+                  `$(mpiexec_cmd.exec) -n $(ARGS[1]) env -u LD_LIBRARY_PATH OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 $(Base.julia_cmd()) --project=. $(ARGS[2])`,
+                  mpiexec_cmd.env === nothing ? copy(ENV) : mpiexec_cmd.env,
+              )
+              run(cmd)
+            ' -- "${{ matrix.nprocs }}" "${{ inputs.script }}"
           fi
