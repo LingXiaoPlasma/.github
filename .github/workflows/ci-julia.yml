@@ -57,6 +57,9 @@ on:
       CODECOV_TOKEN:
         description: Optional Codecov upload token
         required: false
+      ORG_TOKEN:
+        description: Optional read-only token for cloning private LingXiaoPlasma repos
+        required: false
 
 jobs:
   format:
@@ -108,6 +111,13 @@ jobs:
         with:
           version: ${{ matrix.julia }}
       - uses: julia-actions/cache@v3
+      - name: Configure git credentials for private org repos
+        if: ${{ secrets.ORG_TOKEN != '' }}
+        run: |
+          git config --global url."https://x-access-token:${ORG_TOKEN}@github.com/LingXiaoPlasma/".insteadOf "https://github.com/LingXiaoPlasma/"
+          echo "JULIA_PKG_USE_CLI_GIT=true" >> "$GITHUB_ENV"
+        env:
+          ORG_TOKEN: ${{ secrets.ORG_TOKEN }}
       - name: Add LingXiaoRegistry (if configured)
         if: ${{ inputs.registry-url != '' }}
         run: |
@@ -151,6 +161,13 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v3
+      - name: Configure git credentials for private org repos
+        if: ${{ secrets.ORG_TOKEN != '' }}
+        run: |
+          git config --global url."https://x-access-token:${ORG_TOKEN}@github.com/LingXiaoPlasma/".insteadOf "https://github.com/LingXiaoPlasma/"
+          echo "JULIA_PKG_USE_CLI_GIT=true" >> "$GITHUB_ENV"
+        env:
+          ORG_TOKEN: ${{ secrets.ORG_TOKEN }}
       - name: Add LingXiaoRegistry (if configured)
         if: ${{ inputs.registry-url != '' }}
         run: |
