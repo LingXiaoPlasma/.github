@@ -67,7 +67,9 @@ jobs:
             end
             deps[proj["name"]] = proj["uuid"]
             test_proj["deps"] = deps
-            haskey(proj, "compat") && (test_proj["compat"] = proj["compat"])
+            if haskey(proj, "compat")
+                test_proj["compat"] = Dict(k => v for (k, v) in proj["compat"] if k == "julia" || haskey(deps, k))
+            end
             sources = Dict{String, Any}()
             for (k, v) in get(proj, "sources", Dict{String, Any}())
                 if v isa Dict && haskey(v, "path") && !isabspath(v["path"])
